@@ -1,0 +1,11 @@
+{
+  "id": "monopoly",
+  "profileId": "gestio",
+  "name": "Monopoly",
+  "objective": "Parser les relevés bancaires PDF et produire des transactions normalisées exploitables par gestio pour le calcul de solde prévisionnel.",
+  "targetAudience": "Utilisateur unique sur ses propres comptes personnels.",
+  "stack": "Python, Pydantic, pdftotext/OCR, CSV",
+  "constraints": "Sortie normalisée obligatoire pour dédoublonnage PDF/API ; conservation du contrat sémantique.",
+  "qualityCriteria": "Extraction fidèle, format de sortie stable, sécurité de parsing, traçabilité des sources.",
+  "repo": "local"
+}

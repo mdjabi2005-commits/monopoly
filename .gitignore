@@ -23,3 +23,7 @@ dist
 !**/examples/*.pdf
 
 .claude
+
+# lamoms runtime journal (rewritten on every handoff)
+.lamoms/handoff.json
+.lamoms/handoff.jsonl
