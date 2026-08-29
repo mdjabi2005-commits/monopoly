@@ -1,0 +1,19 @@
+decision_id: D11
+title: "Emplacement du contrat NormalizedTransaction"
+status: accepted
+date: 2026-08-26
+decided_by: Hermmes Project, sur preférence djabi
+inputs:
+  - docs/RESEARCH_TRANSACTION_CONTRACT.md
+  - docs/AUDIT_CORPUS_PDF.md
+  - handoff copilot -> hermes_project 2026-08-26
+decision: "Le contrat NormalizedTransaction est defini dans gestio-core, importe par monopoly et enable-banking."
+rationale:
+  - Preference explicite de djabi.
+  - gestio-core est le validateur du contrat ; source de verite partagee.
+  - Evite le couplage de monopoly et enable-banking aux parseurs/fournisseurs.
+implications:
+  - T1 monopoly peut rester local a court terme comme implementation de transit.
+  - compute_fingerprint reste local a monopoly.
+  - enable-banking importera le contrat depuis gestio-core lors de sa migration.
+  - Une tache ulterieure devra creer le module dans gestio-core.
