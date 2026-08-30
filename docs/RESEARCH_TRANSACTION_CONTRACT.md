@@ -248,6 +248,17 @@ class NormalizedTransaction(BaseModel):
 
 ## 6. Règles de Mapping Formelles
 
+> [!IMPORTANT]
+> **Superseded par DEC-004-identite-de-compte, le 2026-08-30.**
+> Les deux mappings ci-dessous envoient l'IBAN directement vers `account_id`. La
+> décision retient un identifiant interne à `gestio-core` vers lequel l'IBAN et
+> `identification_hash` **résolvent**, plutôt que d'être eux-mêmes `account_id`.
+> Motif : les comptes sans IBAN dédié — Livret A, LDDS — ne sont couverts par aucune
+> des deux clés, or l'épargne actuelle est la variable 1 du modèle et se lit
+> précisément sur ceux-là.
+> Ce document n'est pas réécrit : il enregistre ce qui a été trouvé à sa date. Voir
+> `gestio-core/docs/RESEARCH_IDENTITE_DE_COMPTE.md` et la décision.
+
 ### 6.1. Mapping depuis Monopoly (Relevé PDF)
 
 ```
