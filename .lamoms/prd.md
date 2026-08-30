@@ -435,13 +435,18 @@ parseurs et le champ `Transaction.date` portent la date **comptable**. Les mappe
 sur `NormalizedTransaction.transaction_date` inverserait le pivot du solde
 prévisionnel.
 
-**Arbitrage bloquant, à trancher avant de démarrer.** D11 dit que
-`compute_fingerprint` reste local à monopoly. DEC-004 dit que l'empreinte se
-calcule sur l'identifiant interne résolu, jamais sur une clé propre à une source.
-Or monopoly ne connaît que l'IBAN — c'est gestio-core qui résout. Les deux ne
-peuvent pas être vrais ensemble. **Ne code pas cette tâche avant que le maître de
-projet ait tranché** : soit monopoly cesse de calculer l'empreinte et transmet
-l'IBAN, soit l'empreinte est recalculée après résolution.
+**Un arbitrage a été levé le 2026-08-30, et il vaut d'être connu.** On a cru un
+moment que D11 et DEC-004 se contredisaient sur le lieu de calcul de l'empreinte.
+Ce n'était pas le cas : l'empreinte identifie une ligne **dans sa source**, et le
+rapprochement PDF/API se fait par **appariement à trois niveaux**, pas par égalité
+d'empreintes. Le niveau 1 tolère un jour d'écart de date, ce qu'une égalité de
+hash ne permettrait jamais.
+
+`compute_fingerprint` reste donc local à monopoly, conformément à D11. Ce que
+monopoly transmet dans `account_id`, c'est **l'identifiant du compte tel qu'il est
+imprimé** — l'IBAN de l'en-tête quand il y en a un. gestio-core le résout vers son
+identifiant interne au moment d'ingérer, et c'est cette valeur résolue que
+l'appariement compare.
 
 **Critères d'acceptation**
 - [ ] montants en centimes entiers signés ; aucun flottant exposé
