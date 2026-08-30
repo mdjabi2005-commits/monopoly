@@ -38,9 +38,12 @@ scope:
     - Sortie JSON du contrat normalise, en remplacement du CSV
     - Validation empirique sur le corpus reel
   excluded:
-    - Reconciliation PDF/API : appartient a gestio-core (decision de cadrage §4)
-    - Calcul de solde, projection, categorisation semantique : frontiere OUT
-    - Valorisation de portefeuille : absente des releves, hors de ce cycle
+    - >-
+        Reconciliation PDF/API : appartient a gestio-core (decision de cadrage §4)
+    - >-
+        Calcul de solde, projection, categorisation semantique : frontiere OUT
+    - >-
+        Valorisation de portefeuille : absente des releves, hors de ce cycle
     - Modification des parseurs des 21 banques amont
 
 decisions:
@@ -166,7 +169,8 @@ decision_gate:
   risks:
     - account_id instable ou faux empoisonne l empreinte et casse le dedoublonnage aval.
     - Rupture du format de sortie pour un consommateur externe du fork.
-    - Sections de compte mal bornees : perte ou fuite de transactions entre comptes.
+    - >-
+        Sections de compte mal bornees : perte ou fuite de transactions entre comptes.
   decision: continue
   rationale: >
     docs/DECISION_CADRAGE_CONTRACT.md §1 : contrat validé, frontieres respectees.
@@ -233,7 +237,8 @@ experience_contract:
 
 data_contract:
   inputs:
-    - Releves PDF bancaires : LBP, Nickel, Sumeria, Trade Republic, et 21 banques amont.
+    - >-
+        Releves PDF bancaires : LBP, Nickel, Sumeria, Trade Republic, et 21 banques amont.
   outputs:
     - list[NormalizedTransaction] via API Python.
     - Un fichier JSON par releve, tableau d objets NormalizedTransaction.
@@ -248,7 +253,8 @@ data_contract:
     - Aucune. monopoly ecrit des fichiers, ne stocke rien.
 
 external_integrations:
-  - enable-banking : aucun appel. monopoly garantit seulement les champs qui rendent le
+  - >-
+    enable-banking : aucun appel. monopoly garantit seulement les champs qui rendent le
     rapprochement possible cote gestio-core : external_reference, counterparty_iban,
     booking_date, amount_cents, id.
 
@@ -257,18 +263,21 @@ frontend_correlation:
   data_transport:
     - JSON normalise sur disque, importe par gestio-core.
   ui_bindings:
-    - deferred : gestio-core n a aucun code. Le binding cible est objet JSON -> point de
-      la courbe de solde previsionnel.
+    - >-
+        deferred : gestio-core n a aucun code. Le binding cible est objet JSON -> point de
+        la courbe de solde previsionnel.
   user_flow_transitions:
-    - deferred : import gestio-core -> affichage de la courbe de solde previsionnel
-      en moins de 10 secondes.
+    - >-
+        deferred : import gestio-core -> affichage de la courbe de solde previsionnel
+        en moins de 10 secondes.
 
 dependencies:
   - docs/DECISION_CADRAGE_CONTRACT.md
   - docs/RESEARCH_TRANSACTION_CONTRACT.md
   - docs/AUDIT_CORPUS_PDF.md
   - docs/RECONCILIATION_DECISION.md
-  - Corpus PDF reel : /mnt/c/Users/djabi/Documents/relevé pdf
+  - >-
+      Corpus PDF reel : /mnt/c/Users/djabi/Documents/relevé pdf
 
 risks:
   - id: R1
@@ -324,3 +333,168 @@ Ordre d execution : T1, T2, T3, T4, T5, T6, T7. Une seule tache a la fois.
 | T5 | Un releve produit des transactions normalisees | T1, T3, T4 |
 | T6 | La sortie est du JSON normalise | T5 |
 | T7 | Le contrat tient sur le corpus reel | T3, T5, T6 |
+
+### Le contrat de chaque tâche
+
+T1 est faite — commit `fbd869b`, branche `T1-contract-normalized-transaction`.
+Les six suivantes portent chacune trois blocs, et ils se transcrivent tels quels
+dans le corps de leur issue. « Critères d'acceptation » se démontre par une
+machine ; « Vérification réelle » se constate par un humain.
+
+---
+
+#### T2 — Une transaction sait de quelle section de compte elle vient
+
+Décision D5, mesurée sur le relevé LBP de juillet 2025 : les opérations du Livret A
+sont aujourd'hui ingérées dans le lot du CCP, et le virement interne de 5,00 € du
+Livret A vers le CCP **y apparaît deux fois sous le même compte**.
+
+Le rattachement par section supprime ce double comptage sans rien perdre : les deux
+jambes subsistent, sur deux comptes distincts, reliées par l'IBAN de contrepartie.
+
+**Critères d'acceptation**
+- [ ] chaque transaction porte l'identifiant de la section où elle est imprimée
+- [ ] une section non déclarée n'est pas parsée
+- [ ] sur le relevé LBP de juillet 2025, le virement de 5,00 € n'apparaît plus deux fois sous le même compte
+- [ ] les deux jambes subsistent, sur deux comptes distincts
+
+**Vérification réelle**
+- Scénario : relire le relevé LBP de juillet 2025 après extraction.
+- Résultat visible attendu : le virement interne apparaît une fois sur chaque compte, et l'utilisateur reconnaît les deux jambes.
+- Preuve : la sortie, comparée au relevé papier.
+
+---
+
+#### T3 — Les quatre banques françaises déclarent leurs sections
+
+Décision D8, sur preuve arithmétique du corpus. **Le critère n'est pas la présence
+d'un IBAN : une section est un compte si ses mouvements font bouger un solde qui
+lui est propre.**
+
+Trade Republic déclare deux sections — le compte espèces et le PEA. Le PEA est un
+compte : un versement fait bouger le solde espèces, de 999,32 € à 0,76 € le
+29 janvier 2026. L'aperçu du fonds monétaire n'en est pas un : il achète 496,32 €
+le 21 janvier et revend le 30, **sans aucune ligne au relevé espèces et sans que le
+solde bouge**. Le déclarer produirait un double comptage. Le compte titre ordinaire
+non plus, décision D10.
+
+**Critères d'acceptation**
+- [ ] chaque section déclarée a un solde propre que ses mouvements font bouger
+- [ ] l'aperçu du fonds monétaire de Trade Republic n'est pas déclaré
+- [ ] le compte titre ordinaire n'est pas déclaré
+- [ ] aucune section n'est déclarée sur le seul motif qu'un IBAN est présent
+
+**Vérification réelle**
+- Scénario : extraire le relevé Trade Republic de janvier 2026.
+- Résultat visible attendu : deux comptes, espèces et PEA. Le fonds monétaire n'apparaît nulle part, et le total espèces correspond au relevé papier.
+- Preuve : la sortie et le relevé, côte à côte.
+
+---
+
+#### T4 — Référence, IBAN et libellé propre sortent du libellé brut
+
+Décision D6 : **la liste de bruit est établie par mesure, banque par banque.** Sur
+les 13 relevés LBP, DATE DE VALEUR est identique à la date d'opération 64 fois sur
+64, REFERENCE apparaît 77 fois, COMPTE FR76 38 fois. Une liste devinée pour une
+autre banque retirerait une donnée exploitable.
+
+**Deux IBAN distincts, à ne pas confondre** — c'est le piège de cette tâche :
+
+```
+counterparty_iban   l'IBAN de la CONTREPARTIE, extrait du libellé.
+                    Il relie les deux jambes d'un virement interne (D5).
+
+l'IBAN du compte    extrait de l'EN-TÊTE DE PAGE 1, présent dans 27 relevés
+                    sur 27. C'est lui que DEC-004 utilise pour résoudre
+                    l'identité du compte. Il ne va pas dans counterparty_iban.
+```
+
+**Critères d'acceptation**
+- [ ] la liste de bruit de chaque banque est mesurée sur son corpus avant d'être écrite, et la mesure est consignée
+- [ ] `raw_description` conserve tout ; `clean_description` en dérive
+- [ ] `counterparty_iban` ne porte jamais l'IBAN du compte lui-même
+- [ ] l'IBAN du compte est extrait de l'en-tête de page 1 et transmis
+- [ ] retirer du bruit reste réversible : rien n'est perdu
+
+**Vérification réelle**
+- Scénario : comparer `raw_description` et `clean_description` sur vingt lignes réelles, dont un virement interne.
+- Résultat visible attendu : le libellé propre reste compréhensible, et l'IBAN de contrepartie du virement est celui de l'autre compte, pas celui du relevé.
+- Preuve : les vingt lignes, relues.
+
+---
+
+#### T5 — Un relevé produit des transactions normalisées
+
+Décisions D1, D2, D3 et D7. La normalisation est une **couche additive au bord de
+sortie**, pas une réécriture : `RawTransaction` et `Transaction` restent les
+représentations internes de parsing, et les fixtures des banques amont ne bougent
+pas.
+
+**Le piège de nommage de D2, à tenir** : le groupe regex `transaction_date` des
+parseurs et le champ `Transaction.date` portent la date **comptable**. Les mapper
+sur `NormalizedTransaction.transaction_date` inverserait le pivot du solde
+prévisionnel.
+
+**Arbitrage bloquant, à trancher avant de démarrer.** D11 dit que
+`compute_fingerprint` reste local à monopoly. DEC-004 dit que l'empreinte se
+calcule sur l'identifiant interne résolu, jamais sur une clé propre à une source.
+Or monopoly ne connaît que l'IBAN — c'est gestio-core qui résout. Les deux ne
+peuvent pas être vrais ensemble. **Ne code pas cette tâche avant que le maître de
+projet ait tranché** : soit monopoly cesse de calculer l'empreinte et transmet
+l'IBAN, soit l'empreinte est recalculée après résolution.
+
+**Critères d'acceptation**
+- [ ] montants en centimes entiers signés ; aucun flottant exposé
+- [ ] `booking_date` porte la date comptable ; côté PDF `transaction_date` reste `None`
+- [ ] une balance absente reste `None`, **jamais 0** — le zéro est une valeur, l'absence n'en est pas une
+- [ ] les fixtures `raw.csv` et `transformed.csv` des banques amont sont inchangées
+- [ ] tout le corpus se normalise sans erreur de validation Pydantic
+
+**Vérification réelle**
+- Scénario : normaliser un relevé et comparer une opération connue à sa ligne papier.
+- Résultat visible attendu : le bon signe, la bonne date, le bon compte.
+- Preuve : la ligne et son relevé.
+
+---
+
+#### T6 — La sortie est du JSON normalisé
+
+Décision D9 : **le CSV aplatit `SourceMetadata` et efface la distinction entre
+`None` et la chaîne vide.** Cette distinction n'est pas cosmétique — c'est elle qui
+permet à gestio-core de savoir qu'un solde est absent plutôt que nul, et donc de
+déclarer un mois invérifiable au lieu de le déclarer incomplet.
+
+**Critères d'acceptation**
+- [ ] un fichier JSON par relevé, tableau d'objets `NormalizedTransaction`
+- [ ] `SourceMetadata` est préservé et non aplati
+- [ ] `None` reste distinct de la chaîne vide dans la sortie
+- [ ] aucune valeur flottante
+- [ ] les clés du JSON correspondent exactement aux champs du contrat
+
+**Vérification réelle**
+- Scénario : produire le JSON d'un relevé portant une opération sans solde imprimé.
+- Résultat visible attendu : le champ de solde est `null`, pas `0` ni `""`.
+- Preuve : le JSON produit.
+
+---
+
+#### T7 — Le contrat tient sur le corpus réel
+
+La tâche qui autorise gestio-core à consommer la sortie.
+
+**Une mesure y est due, et gestio-core l'attend** : le taux de renseignement de
+`balance_after_cents` sur le corpus. La vérification de complétude d'un mois, côté
+gestio-core, repose sur la chaîne des soldes. Si le champ est presque toujours
+absent, tous les mois deviennent invérifiables et plus rien ne se calcule — et
+personne ne le saura tant que la mesure n'est pas faite.
+
+**Critères d'acceptation**
+- [ ] les 27 relevés du corpus se normalisent sans erreur de validation
+- [ ] le taux de renseignement de `balance_after_cents` est mesuré, par banque, et consigné
+- [ ] le comptage des opérations par compte correspond au relevé papier, section par section
+- [ ] aucune opération n'est perdue ni attribuée au mauvais compte
+
+**Vérification réelle**
+- Scénario : comparer, sur trois relevés de banques différentes, le nombre d'opérations par compte à celui du relevé papier.
+- Résultat visible attendu : les comptes coïncident, section par section.
+- Preuve : les trois comparaisons ; si elles n'ont pas été faites, l'indiquer comme non vérifiées.
