@@ -192,6 +192,7 @@ class BaseStatement:
                 transaction = Transaction(
                     **processed_match.as_dict(),
                     auto_polarity=self.config.transaction_auto_polarity,
+                    page_number=page_num + 1,
                 )
                 transactions.append(transaction)
 

@@ -5,7 +5,10 @@ from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pdftotext
+try:
+    import pdftotext
+except ImportError:  # pragma: no cover - depends on the host's Poppler runtime
+    pdftotext = None
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pymupdf import TEXTFLAGS_TEXT, Document, Page
@@ -57,6 +60,18 @@ class MissingPasswordError(Exception):
 
 class BadPasswordFormatError(Exception):
     """Exception raised passwords are not provided in a proper format."""
+
+
+def _pymupdf_text(page: Page) -> str:
+    """Return text in visual line order when Poppler is not installed."""
+    words = sorted(page.get_text("words"), key=lambda word: (word[1], word[0]))
+    rows: list[list] = []
+    for word in words:
+        if not rows or word[1] - rows[-1][0] > 2:
+            rows.append([word[1], [word]])
+        else:
+            rows[-1][1].append(word)
+    return "\n".join(" ".join(word[4] for word in sorted(row[1], key=lambda item: item[0])) for row in rows)
 
 
 class PdfDocument(Document):
@@ -192,6 +207,11 @@ class PdfParser:
 
             pages.append(page)
 
+        if pdftotext is None:
+            # ponytail: PyMuPDF is already required; use its text order on hosts without Poppler.
+            logger.warning("pdftotext is unavailable; falling back to PyMuPDF text extraction")
+            return [PdfPage(_pymupdf_text(page)) for page in pages]
+
         # certain statements requsire garbage collection, so that duplicate objects
         # do not cause pdftotext to fail due to missing xrefs/null values
         # however, setting `garbage=2` may cause issues with other statements
@@ -213,7 +233,6 @@ class PdfParser:
                 continue
         msg = "Unable to retrieve pages"
         raise RuntimeError(msg)
-
     @staticmethod
     def _remove_vertical_text(page: Page):
         """

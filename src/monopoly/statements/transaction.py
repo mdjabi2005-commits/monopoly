@@ -58,7 +58,8 @@ class Transaction:
     amount: float
     date: str = Field(alias="transaction_date")
     polarity: str | None = None
-    balance: float = Field(default=0)
+    balance: float | None = Field(default=None)
+    page_number: int | None = field(default=None, repr=False, compare=False)
     # avoid storing config logic, since the Transaction object is used to create
     # a single unique hash which should not change
     auto_polarity: bool = Field(default=True, init=True, repr=False)
@@ -81,7 +82,7 @@ class Transaction:
         return " ".join(value.split())
 
     @field_validator(Columns.AMOUNT, Columns.BALANCE, mode="before")
-    def prepare_for_float_coercion(cls, value: str | None) -> str:
+    def prepare_for_float_coercion(cls, value: str | None) -> str | None:
         """
         Replace commas, whitespaces, apostrophes and parentheses for string representation of floats.
 
@@ -93,7 +94,7 @@ class Transaction:
         (-1.56 ) -> -1.56.
         """
         if value is None:
-            return "0"
+            return None
         if not isinstance(value, str):
             return str(value)
 

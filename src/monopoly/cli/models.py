@@ -14,6 +14,8 @@ class RunConfig:
     parser: str | None = None
     verbose: bool = False
     preserve_filename: bool = False
+    json_output: bool = False
+    account_id: str | None = None
 
 
 @dataclass

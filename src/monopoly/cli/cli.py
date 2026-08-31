@@ -125,6 +125,12 @@ def _process_with_pipeline(file: Path, config: RunConfig) -> Result | None:
             statement,
             config.output_directory,
             preserve_filename=config.preserve_filename,
+        ) if not config.json_output else _write_normalized_json(
+            statement,
+            transactions,
+            config.output_directory,
+            preserve_filename=config.preserve_filename,
+            account_id=config.account_id,
         )
         return Result(file.name, output_file.name)
 
@@ -135,6 +141,25 @@ def _process_with_pipeline(file: Path, config: RunConfig) -> Result | None:
             "traceback": traceback.format_exc(),
         }
         return Result(file.name, error_info=error_info)
+
+
+def _write_normalized_json(
+    statement,
+    transactions,
+    output_directory: Path,
+    *,
+    preserve_filename: bool,
+    account_id: str | None,
+) -> Path:
+    from monopoly.normalized_json import write_normalized_json
+
+    return write_normalized_json(
+        statement,
+        transactions,
+        output_directory,
+        preserve_filename=preserve_filename,
+        account_id=account_id,
+    )
 
 
 def pprint_transactions(transactions: list, statement, file: Path) -> None:
@@ -258,6 +283,17 @@ def get_statement_paths(files: Iterable[Path]) -> set[Path]:
     type=click.Choice(["gemini"], case_sensitive=False),
     default=None,
     help="Use an alternative parser for full statement extraction (e.g. 'gemini').",
+)
+@click.option(
+    "--json",
+    "json_output",
+    is_flag=True,
+    help="Write Gestio NormalizedTransaction JSON instead of CSV.",
+)
+@click.option(
+    "--account-id",
+    type=str,
+    help="Explicit Gestio account identifier for statements without a valid IBAN.",
 )
 @click.pass_context
 @setup_logs
