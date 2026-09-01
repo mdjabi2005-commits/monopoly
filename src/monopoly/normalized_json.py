@@ -13,6 +13,8 @@ from monopoly.statements import BaseStatement, Transaction
 _IBAN_RE = re.compile(r"\b[A-Z]{2}\s?\d{2}(?:\s?[A-Z0-9]{3,5}){3,8}\b", re.IGNORECASE)
 _IBAN_LABEL_RE = re.compile(r"\bIBAN\b", re.IGNORECASE)
 _ACCOUNT_SECTION_RE = re.compile(r"^\s*(?:Compte(?:s)?|Livret(?:s)?)\s+(?:[A-ZÀ-Ÿ]|d['\u2019]É)")
+_TRADE_REPUBLIC_PEA_RE = re.compile(r"^\s*Compte\s+PEA(?:\s|$)", re.IGNORECASE)
+_TRADE_REPUBLIC_MONEY_MARKET_RE = re.compile(r"^\s*FONDS\s+MONÉTAIRE(?:\s|$)", re.IGNORECASE)
 _PREFIX_RE = re.compile(r"^(?:ACHAT\s+CB|CARTE|CB|PRLV|VIR(?:EMENT)?(?:\s+SEPA)?)\s+", re.IGNORECASE)
 
 
@@ -39,6 +41,16 @@ def extract_account_id(statement: BaseStatement) -> str | None:
     return next(iter(_document_account_ids(statement)), None)
 
 
+def _trade_republic_product_id(line: str, bank_name: str) -> str | None:
+    if bank_name != "trade_republic":
+        return None
+    if _TRADE_REPUBLIC_PEA_RE.match(line):
+        return "trade_republic:pea"
+    if _TRADE_REPUBLIC_MONEY_MARKET_RE.match(line):
+        return "trade_republic:money_market"
+    return None
+
+
 def _transaction_account_id(
     statement: BaseStatement,
     transaction: Transaction,
@@ -61,6 +73,11 @@ def _transaction_account_id(
     active_account = None
     saw_account_section = False
     for line in lines_before_transaction:
+        product_account = _trade_republic_product_id(line, statement.bank_name)
+        if product_account:
+            active_account = product_account
+            saw_account_section = True
+            continue
         if _ACCOUNT_SECTION_RE.match(line):
             active_account = None
             saw_account_section = True

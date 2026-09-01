@@ -93,3 +93,40 @@ def test_account_id_continues_across_a_page_break():
     )
 
     assert result[0].account_id == CURRENT_IBAN
+
+
+def test_trade_republic_products_use_distinct_account_ids():
+    source = SimpleNamespace(
+        pages=[
+            PdfPage(
+                "\n".join(
+                    [
+                        f"IBAN : {CURRENT_IBAN}",
+                        "COMPTES ESPÈCES",
+                        "2026-01-20 Virement -10,00",
+                        "FONDS MONÉTAIRE",
+                        "2026-01-21 Achat 496,32",
+                        "Compte PEA 0,00 €",
+                        "2026-04-27 Versement PEA 100,00",
+                    ]
+                )
+            )
+        ],
+        bank_name="trade_republic",
+        file_path=Path("statement.pdf"),
+    )
+
+    result = normalized_transactions(
+        source,
+        [
+            transaction("2026-01-20", "Virement", -10, 3),
+            transaction("2026-01-21", "Achat", 496.32, 5),
+            transaction("2026-04-27", "Versement PEA", 100, 7),
+        ],
+    )
+
+    assert [row.account_id for row in result] == [
+        CURRENT_IBAN,
+        "trade_republic:money_market",
+        "trade_republic:pea",
+    ]
