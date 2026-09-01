@@ -11,17 +11,59 @@ from monopoly.contract import NormalizedTransaction, SourceMetadata, Transaction
 from monopoly.statements import BaseStatement, Transaction
 
 _IBAN_RE = re.compile(r"\b[A-Z]{2}\s?\d{2}(?:\s?[A-Z0-9]{3,5}){3,8}\b", re.IGNORECASE)
+_IBAN_LABEL_RE = re.compile(r"\bIBAN\b", re.IGNORECASE)
+_ACCOUNT_SECTION_RE = re.compile(r"^\s*(?:Compte(?:s)?|Livret(?:s)?)\s+(?:[A-ZÀ-Ÿ]|d['\u2019]É)")
 _PREFIX_RE = re.compile(r"^(?:ACHAT\s+CB|CARTE|CB|PRLV|VIR(?:EMENT)?(?:\s+SEPA)?)\s+", re.IGNORECASE)
 
 
-def extract_account_id(statement: BaseStatement) -> str | None:
+def _valid_ibans(line: str) -> list[str]:
+    result = []
+    for match in _IBAN_RE.finditer(line):
+        candidate = re.sub(r"\s+", "", match.group()).upper()
+        if _is_valid_iban(candidate):
+            result.append(candidate)
+    return result
+
+
+def _document_account_ids(statement: BaseStatement) -> list[str]:
+    result = []
     for page in statement.pages:
         for line in page.lines:
-            for match in _IBAN_RE.finditer(line):
-                candidate = re.sub(r"\s+", "", match.group()).upper()
-                if _is_valid_iban(candidate):
-                    return candidate
-    return None
+            for candidate in _valid_ibans(line):
+                if candidate not in result:
+                    result.append(candidate)
+    return result
+
+
+def extract_account_id(statement: BaseStatement) -> str | None:
+    return next(iter(_document_account_ids(statement)), None)
+
+
+def _transaction_account_id(
+    statement: BaseStatement,
+    transaction: Transaction,
+    fallback: str | None,
+) -> str | None:
+    if transaction.page_number is None or transaction.line_number is None:
+        return fallback
+
+    page_index = transaction.page_number - 1
+    if not 0 <= page_index < len(statement.pages):
+        return fallback
+
+    lines_before_transaction = statement.pages[page_index].lines[: transaction.line_number - 1]
+    active_account = None
+    saw_account_section = False
+    for line in lines_before_transaction:
+        if _ACCOUNT_SECTION_RE.match(line):
+            active_account = None
+            saw_account_section = True
+        if _IBAN_LABEL_RE.search(line):
+            candidates = _valid_ibans(line)
+            if candidates:
+                active_account = candidates[-1]
+
+    return active_account or (None if saw_account_section else fallback)
 
 
 def _is_valid_iban(value: str) -> bool:
@@ -53,32 +95,40 @@ def normalized_transactions(
     *,
     account_id: str | None = None,
 ) -> list[NormalizedTransaction]:
-    resolved_account = account_id or extract_account_id(statement)
-    if not resolved_account:
+    document_accounts = _document_account_ids(statement)
+    resolved_account = account_id or (document_accounts[0] if len(document_accounts) == 1 else None)
+    if not resolved_account and not document_accounts:
         raise ValueError("No IBAN found in statement; pass account_id explicitly")
-    resolved_account = re.sub(r"\s+", "", resolved_account).upper()
+    if resolved_account:
+        resolved_account = re.sub(r"\s+", "", resolved_account).upper()
 
     occurrence: dict[tuple[str, str, int], int] = {}
     result = []
     for transaction in transactions or statement.transactions or []:
+        transaction_account = _transaction_account_id(statement, transaction, resolved_account)
+        if not transaction_account:
+            raise ValueError(
+                f"No account identifier found for transaction on page {transaction.page_number}, "
+                f"line {transaction.line_number}"
+            )
         amount_cents = _cents(transaction.amount)
         if amount_cents is None:
             raise ValueError("A transaction amount cannot be empty")
         booking_date = date.fromisoformat(transaction.date)
         clean = normalize_description(transaction.description)
-        key = (resolved_account, booking_date.isoformat(), amount_cents)
+        key = (transaction_account, booking_date.isoformat(), amount_cents)
         index = occurrence.get(key, 0)
         occurrence[key] = index + 1
         result.append(
             NormalizedTransaction(
                 id=NormalizedTransaction.compute_fingerprint(
-                    resolved_account,
+                    transaction_account,
                     booking_date,
                     amount_cents,
                     clean,
                     index,
                 ),
-                account_id=resolved_account,
+                account_id=transaction_account,
                 booking_date=booking_date,
                 amount_cents=amount_cents,
                 balance_after_cents=_cents(transaction.balance),

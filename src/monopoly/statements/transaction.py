@@ -60,6 +60,7 @@ class Transaction:
     polarity: str | None = None
     balance: float | None = Field(default=None)
     page_number: int | None = field(default=None, repr=False, compare=False)
+    line_number: int | None = field(default=None, repr=False, compare=False)
     # avoid storing config logic, since the Transaction object is used to create
     # a single unique hash which should not change
     auto_polarity: bool = Field(default=True, init=True, repr=False)
