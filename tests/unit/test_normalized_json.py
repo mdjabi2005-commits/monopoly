@@ -67,3 +67,29 @@ def test_account_without_iban_is_not_assigned_to_the_previous_section():
             source,
             [transaction("2026-07-02", "LIVRET SANS IBAN", 5, 6)],
         )
+
+
+def test_account_id_continues_across_a_page_break():
+    source = SimpleNamespace(
+        pages=[
+            PdfPage(
+                "\n".join(
+                    [
+                        "Compte Courant Postal",
+                        f"IBAN : {CURRENT_IBAN}",
+                        "Date Operations",
+                    ]
+                )
+            ),
+            PdfPage("\n".join(["Vos opérations Compte Courant Postal (suite)", "Date Operations", "02/07 COURANT 5,00"])),
+        ],
+        bank_name="la_banque_postale",
+        file_path=Path("statement.pdf"),
+    )
+
+    result = normalized_transactions(
+        source,
+        [transaction("2026-07-02", "COURANT", 5, 3)],
+    )
+
+    assert result[0].account_id == CURRENT_IBAN

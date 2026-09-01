@@ -51,7 +51,13 @@ def _transaction_account_id(
     if not 0 <= page_index < len(statement.pages):
         return fallback
 
-    lines_before_transaction = statement.pages[page_index].lines[: transaction.line_number - 1]
+    # ponytail: bounded PDF scan; precompute account sections only if very large statements require it.
+    lines_before_transaction = [
+        line
+        for page in statement.pages[:page_index]
+        for line in page.lines
+    ]
+    lines_before_transaction.extend(statement.pages[page_index].lines[: transaction.line_number - 1])
     active_account = None
     saw_account_section = False
     for line in lines_before_transaction:
