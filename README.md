@@ -86,6 +86,15 @@ To keep the output filename the same as the input (with a `.csv` extension), pas
 monopoly path/to/file.pdf --output ./out --preserve-filename
 ```
 
+To export Gestio's normalized transaction JSON instead of CSV, pass `--json`:
+```sh
+monopoly path/to/file.pdf --output ./out --json --preserve-filename
+```
+
+The JSON output follows the `NormalizedTransaction` contract and uses signed
+integer cents in `amount_cents`. If the statement does not contain a valid
+IBAN, provide the account identifier explicitly with `--account-id`.
+
 If you need to run monopoly on a password protected file, ensure that passwords are set in the .env file:
 ```sh
 cp .env.template .env
@@ -103,6 +112,7 @@ python3 src/monopoly/examples/single_statement.py
 - Supports adding OCR for image-based bank statements.
 - Provides a generic parser that can be used without any predefined configuration (caveat emptor).
 - Includes a safety check (enabled by default) that validates totals for debit or credit statements.
+- Exports Gestio-compatible `NormalizedTransaction` JSON with `--json`.
 
 ## Development
 
@@ -117,3 +127,15 @@ brew install make
 make setup
 brew bundle
 ```
+
+### Codex project agents
+
+The project uses two dedicated Codex profiles:
+
+```powershell
+codex --profile monopoly-codeur -C "C:\Users\djabi\bibliotheque\monopoly"
+codex --profile monopoly-reviewcode -C "C:\Users\djabi\bibliotheque\monopoly"
+```
+
+`monopoly-codeur` implements and commits the approved change. `monopoly-reviewcode`
+reviews the commit and pushes it only after the available checks pass.
